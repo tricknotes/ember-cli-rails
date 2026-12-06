@@ -1,6 +1,27 @@
 require "timeout"
 
 require "selenium/webdriver"
+require "capybara/selenium/driver_specializations/chrome_driver"
+
+# Capybara 3.40.0 resets a session by sending `Storage.clearDataForOrigin`
+# with the origin `*`, which Chrome 158+ rejects as an invalid URL
+# (https://github.com/teamcapybara/capybara/issues/2865), failing every `:js`
+# example in its teardown. Send the origin of the application server instead.
+# A Capybara release that stops sending the wildcard origin makes this
+# unnecessary.
+module ClearStorageForAppOrigin
+  private
+
+  def execute_cdp(cmd, params = {})
+    if cmd == "Storage.clearDataForOrigin" && params[:origin] == "*"
+      params = params.merge(origin: Capybara.current_session.server.base_url)
+    end
+
+    super(cmd, params)
+  end
+end
+
+Capybara::Selenium::Driver::ChromeDriver.prepend(ClearStorageForAppOrigin)
 
 Capybara.register_driver :headless_chrome do |app|
   # `--disable-dev-shm-usage` keeps Chrome off the small `/dev/shm` of CI
