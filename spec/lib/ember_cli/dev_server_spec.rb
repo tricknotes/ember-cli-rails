@@ -59,7 +59,7 @@ describe EmberCli::DevServer do
   end
 
   describe "#start" do
-    it "boots the development server and waits for it to listen" do
+    it "boots the development server and waits for it to answer" do
       server = null_server
       shell = FakeShell.new { |host, port| server.listen(host, port) }
       dev_server = build_dev_server(shell: shell)
@@ -68,6 +68,33 @@ describe EmberCli::DevServer do
 
       expect(started).to be true
       expect(shell.started_with).to eq(host: "127.0.0.1", port: dev_server.port)
+    end
+
+    it "waits out the port probe a booting development server listens with" do
+      server = null_server
+      shell = FakeShell.new do |host, port|
+        probe_port_before_listening(server, host, port)
+      end
+      dev_server = build_dev_server(shell: shell)
+
+      started = dev_server.start
+
+      expect(started).to be true
+      expect(server).to be_listening
+    end
+
+    it "waits for a server that accepts connections before it answers" do
+      server = null_server
+      shell = FakeShell.new(running: false)
+      port = unused_port
+      probe_port_before_listening(server, "127.0.0.1", port)
+      dev_server = build_dev_server(shell: shell, options: { port: port })
+
+      started = dev_server.start
+
+      expect(started).to be true
+      expect(server).to be_listening
+      expect(shell.started_with).to be_nil
     end
 
     it "reuses a development server that is already listening" do
@@ -97,7 +124,7 @@ describe EmberCli::DevServer do
       expect(shell.started_with).to be_nil
     end
 
-    it "raises when the development server exits before it listens" do
+    it "raises when the development server exits before it answers" do
       shell = FakeShell.new(running: false)
       dev_server = build_dev_server(shell: shell)
 
@@ -107,7 +134,7 @@ describe EmberCli::DevServer do
       )
     end
 
-    it "raises when the development server does not listen in time" do
+    it "raises when the development server does not answer in time" do
       dev_server = build_dev_server(options: { timeout: 0 })
 
       expect { dev_server.start }.to raise_error(
@@ -230,16 +257,24 @@ describe EmberCli::DevServer do
       @port = @server.config[:Port]
 
       @server.mount_proc "/" do |request, response|
-        @requested_paths << [request.path, request.query_string].compact.
-          reject(&:empty?).join("?")
-        response.status = status
-        response.body = body
+        if request["accept"] == "text/x-vite-ping"
+          response.status = 204
+        else
+          @requested_paths << [request.path, request.query_string].compact.
+            reject(&:empty?).join("?")
+          response.status = status
+          response.body = body
+        end
       end
 
       @thread = Thread.new { @server.start }
       wait_until_running
 
       @port
+    end
+
+    def listening?
+      @server&.status == :Running
     end
 
     def shutdown
@@ -275,7 +310,27 @@ describe EmberCli::DevServer do
     @servers ||= []
   end
 
-  after { servers.each(&:shutdown) }
+  after do
+    probes.each(&:join)
+    servers.each(&:shutdown)
+  end
+
+  # Vite finds out whether its port is taken by listening on it and closing
+  # again before it binds its HTTP server, so the port accepts connections
+  # that nothing answers for a moment.
+  def probe_port_before_listening(server, host, port)
+    probe = TCPServer.new(host, port)
+
+    probes << Thread.new do
+      sleep 0.3
+      probe.close
+      server.listen(host, port)
+    end
+  end
+
+  def probes
+    @probes ||= []
+  end
 
   def unused_port
     server = TCPServer.new("127.0.0.1", 0)
