@@ -84,11 +84,11 @@ describe EmberCli::DevServer do
     end
 
     it "waits for a server that accepts connections before it answers" do
+      stub_const("EmberCli::DevServer::PING_TIMEOUT", 0.1)
       server = null_server
+      server.listen("127.0.0.1", 0, answer_after: 0.5)
       shell = FakeShell.new(running: false)
-      port = unused_port
-      probe_port_before_listening(server, "127.0.0.1", port)
-      dev_server = build_dev_server(shell: shell, options: { port: port })
+      dev_server = build_dev_server(shell: shell, options: { port: server.port })
 
       started = dev_server.start
 
@@ -247,7 +247,10 @@ describe EmberCli::DevServer do
       @requested_paths = []
     end
 
-    def listen(host, port, status: 200, body: "")
+    # WEBrick listens on its port from the moment it is created, and answers
+    # the connections it accepted once it is started: with `answer_after`,
+    # the port accepts connections that nothing answers for that long.
+    def listen(host, port, status: 200, body: "", answer_after: 0)
       @server = WEBrick::HTTPServer.new(
         BindAddress: host,
         Port: port,
@@ -267,8 +270,11 @@ describe EmberCli::DevServer do
         end
       end
 
-      @thread = Thread.new { @server.start }
-      wait_until_running
+      @thread = Thread.new do
+        sleep answer_after
+        @server.start
+      end
+      wait_until_running if answer_after.zero?
 
       @port
     end
@@ -278,7 +284,11 @@ describe EmberCli::DevServer do
     end
 
     def shutdown
-      @server&.shutdown
+      if @server
+        wait_until_running
+        @server.shutdown
+      end
+
       @thread&.join
     end
 
