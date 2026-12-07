@@ -1,3 +1,12 @@
+main
+----
+
+* Wait for Vite's development server to answer an HTTP request before sending
+  it one, rather than for its port to accept a connection. Vite probes its
+  port by listening on it for a moment before it binds its HTTP server, so a
+  request made right as the server booted could fail with "could not reach
+  its development server"
+
 0.14.4
 ------
 

@@ -1,4 +1,7 @@
-describe "Request an asset from an app served by its development server" do
+describe(
+  "Request an asset from an app served by its development server",
+  :dev_server,
+) do
   before { skip_without_vite_blueprint }
 
   it "proxies the request to the development server" do
