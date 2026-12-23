@@ -16,6 +16,10 @@ module EmberCli
     DEFAULT_TIMEOUT = 30
     POLL_INTERVAL = 0.1
     CONNECT_TIMEOUT = 1
+    PING_TIMEOUT = 1
+    # Vite answers a request carrying this `Accept` header with an empty
+    # `204` straight away, without transforming or serving anything.
+    PING_HEADERS = { "accept" => "text/x-vite-ping" }.freeze
 
     def initialize(name:, paths:, shell:, options: {})
       @name = name
@@ -47,18 +51,29 @@ module EmberCli
     end
 
     # Boots the development server unless something is already listening on
-    # its address, and blocks until it accepts connections.
+    # its address, and blocks until it answers HTTP requests.
+    #
+    # A port that accepts TCP connections is not a server that is up: before
+    # Vite binds its HTTP server, it probes the port by listening on it on
+    # the wildcard addresses and closing again straight away. A connection
+    # made in that moment succeeds, and the request that follows it is
+    # refused.
     def start
-      return true if listening?
+      return true if responding?
 
       # Requests are served concurrently, so make sure only one of them boots
       # the development server.
       monitor.synchronize do
-        return true if listening?
+        return true if responding?
 
-        shell.start_dev_server(host: host, port: port)
+        # Something that accepts connections without answering is a server
+        # that is still booting or busy: wait for it instead of booting a
+        # second one on the same port.
+        unless listening?
+          shell.start_dev_server(host: host, port: port)
+        end
 
-        wait_until_listening!
+        wait_until_responding!
       end
     end
 
@@ -136,13 +151,31 @@ module EmberCli
       false
     end
 
-    def wait_until_listening!
+    # A connection accepted by one of Vite's port probes is never answered,
+    # so give up on it quickly, and leave trying again to the caller.
+    def responding?
+      Net::HTTP.start(
+        connect_host,
+        port,
+        nil,
+        open_timeout: PING_TIMEOUT,
+        read_timeout: PING_TIMEOUT,
+        max_retries: 0,
+      ) { |http| http.get("/", PING_HEADERS) }
+
+      true
+    rescue SystemCallError, IOError, Timeout::Error,
+           Net::ProtocolError, Net::HTTPBadResponse
+      false
+    end
+
+    def wait_until_responding!
       deadline = now + timeout
 
       loop do
-        return true if listening?
+        return true if responding?
 
-        unless shell.dev_server_running?
+        unless shell.dev_server_running? || listening?
           fail BuildError.new(<<~MSG)
             #{name.inspect} failed to start its development server on #{origin}.
 
@@ -153,7 +186,7 @@ module EmberCli
         if now >= deadline
           fail BuildError.new(<<~MSG)
             #{name.inspect} timed out after #{timeout.round} seconds waiting for
-            its development server to listen on #{origin}.
+            its development server to answer on #{origin}.
 
             Its output is written to #{paths.log}.
 

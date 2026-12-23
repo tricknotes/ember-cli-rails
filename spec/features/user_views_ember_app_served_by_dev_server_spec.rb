@@ -1,4 +1,8 @@
-feature "User views ember app served by its development server", :js do
+feature(
+  "User views ember app served by its development server",
+  :js,
+  :dev_server,
+) do
   before { skip_without_vite_blueprint }
 
   # A cold development server runs the embroider prebuild and transforms the
