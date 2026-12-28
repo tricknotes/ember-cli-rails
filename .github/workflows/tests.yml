@@ -37,7 +37,14 @@ jobs:
         # `npm`, `yarn`, or `pnpm`.
         package_manager: ["npm"]
         include:
-          - ruby: "4.0"
+          # Ruby 4.1 bundles json 3, which rejects the `quirks_mode` option that
+          # Rails 8.0.5.2 and 7.2.3 pass from `to_json`:
+          # https://github.com/rails/rails/commit/2786de26c
+          - ruby: "4.1"
+            rails: "8.1"
+            ember: "7.0.0"
+            package_manager: "npm"
+          - ruby: "4.1"
             rails: "main"
             ember: "7.0.0"
             package_manager: "npm"
@@ -96,7 +103,7 @@ jobs:
         npm install -g pnpm@latest-10
 
     - name: "Install Ruby ${{ matrix.ruby }}"
-      uses: "ruby/setup-ruby@v1.349.0"
+      uses: "ruby/setup-ruby@v1.353.0"
       with:
         ruby-version: "${{ matrix.ruby }}"
         bundler-cache: true
