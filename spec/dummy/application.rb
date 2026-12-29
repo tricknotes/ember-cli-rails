@@ -17,7 +17,7 @@ module Dummy
     config.action_controller.perform_caching = false
 
     # Raise exceptions instead of rendering exception templates.
-    config.action_dispatch.show_exceptions = false
+    config.action_dispatch.show_exceptions = :none
 
     # Randomize the order test cases are executed.
     config.active_support.test_order = :random
