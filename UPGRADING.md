@@ -80,6 +80,19 @@ prior to `2.2.2`.
 From `ember-cli-rails@0.12.0` and on, we will no longer support versions of Ruby
 prior to `2.5.x`.
 
+After `ember-cli-rails@0.14.4`, we no longer support versions of Ruby prior to `3.0.0`.
+Every Ruby 2.x series [has been end-of-lifed][ruby-branches], so we recommend upgrading Ruby.
+If you have to stay on Ruby 2.x for now, pin the last releases that work there:
+
+```ruby
+gem "ember-cli-rails", "0.14.4"
+gem "ember-cli-rails-assets", "0.9.0"
+```
+
+Pin `ember-cli-rails-assets` as well: `0.9.1` and `0.9.2` can be installed on Ruby 2.6 and earlier, but fail there when they look up the assets of a classic build.
+
+[ruby-branches]: https://www.ruby-lang.org/en/downloads/branches/
+
 To use `ember-cli-rails` with older versions of Ruby, try the `0.3.x` series.
 
 [kwargs]: https://robots.thoughtbot.com/ruby-2-keyword-arguments

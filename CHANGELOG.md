@@ -1,3 +1,9 @@
+main
+------
+
+* Require Ruby 3.0 or later.
+  On Ruby 2.x, which is end-of-lifed, upgrade Ruby or stay on `ember-cli-rails` 0.14.4 and `ember-cli-rails-assets` 0.9.0, as the [upgrading guide](/UPGRADING.md#ruby-support) describes
+
 0.14.4
 ------
 

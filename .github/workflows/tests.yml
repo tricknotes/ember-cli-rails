@@ -37,6 +37,11 @@ jobs:
         # `npm`, `yarn`, or `pnpm`.
         package_manager: ["npm"]
         include:
+          # The oldest supported Ruby, with the newest Rails that runs on it
+          - ruby: "3.0"
+            rails: "7.1"
+            ember: "7.0.0"
+            package_manager: "npm"
           # Ruby 4.1 bundles json 3, which rejects the `quirks_mode` option that
           # Rails 8.0.5.2 and 7.2.3 pass from `to_json`:
           # https://github.com/rails/rails/commit/2786de26c
