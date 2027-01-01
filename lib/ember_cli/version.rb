@@ -1,3 +1,3 @@
 module EmberCli
-  VERSION = "0.14.4".freeze
+  VERSION = "0.15.0".freeze
 end

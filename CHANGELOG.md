@@ -1,4 +1,4 @@
-main
+0.15.0
 ------
 
 * Require Ruby 3.0 or later.
